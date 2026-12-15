@@ -16,3 +16,18 @@ export function fixLocaleKeys(name_i18n: {[key: string]: string}) {
 
 	return translationsNormalizer(newTranslationsObject);
 }
+
+/**
+ * Returns the items ordered by name, case insensitive and with the numbers in
+ * natural order (1, 2, 10).
+ */
+export function sortByName(listTypeEntries: ListTypeEntry[]) {
+	const collator = new Intl.Collator(
+		Liferay.ThemeDisplay.getBCP47LanguageId(),
+		{numeric: true, sensitivity: 'base'}
+	);
+
+	return [...listTypeEntries].sort((listTypeEntry1, listTypeEntry2) =>
+		collator.compare(listTypeEntry1.name, listTypeEntry2.name)
+	);
+}

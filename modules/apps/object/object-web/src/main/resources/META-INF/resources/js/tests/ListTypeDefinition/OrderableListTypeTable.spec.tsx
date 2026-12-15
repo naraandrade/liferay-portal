@@ -104,6 +104,65 @@ describe('OrderableListTypeTable', () => {
 		expect(setValues).not.toHaveBeenCalled();
 	});
 
+	it('sorts the items by name in natural order', async () => {
+		const listTypeEntries = [
+			getListTypeEntry(101, 'Level 10'),
+			getListTypeEntry(102, 'level 2'),
+			getListTypeEntry(103, 'Level 1'),
+			getListTypeEntry(104, 'Basic'),
+		];
+		const setValues = jest.fn();
+
+		renderTable({listTypeEntries, setValues});
+
+		await userEvent.click(
+			screen.getByRole('button', {name: 'arrange-by-name'})
+		);
+
+		expect(setValues).toHaveBeenCalledWith({
+			listTypeEntries: [
+				listTypeEntries[3],
+				listTypeEntries[2],
+				listTypeEntries[1],
+				listTypeEntries[0],
+			],
+		});
+	});
+
+	it('sorts the items hidden by a search too', async () => {
+		const setValues = jest.fn();
+
+		renderTable({setValues});
+
+		fireEvent.change(screen.getByPlaceholderText('search'), {
+			target: {value: 'Medium'},
+		});
+
+		expect(
+			screen.getAllByRole('link').map((link) => link.textContent)
+		).toEqual(['Medium']);
+
+		await userEvent.click(
+			screen.getByRole('button', {name: 'arrange-by-name'})
+		);
+
+		expect(setValues).toHaveBeenCalledWith({
+			listTypeEntries: [
+				LIST_TYPE_ENTRIES[0],
+				LIST_TYPE_ENTRIES[2],
+				LIST_TYPE_ENTRIES[1],
+			],
+		});
+	});
+
+	it('does not offer to sort fewer than two items', () => {
+		renderTable({listTypeEntries: [LIST_TYPE_ENTRIES[0]]});
+
+		expect(
+			screen.queryByRole('button', {name: 'arrange-by-name'})
+		).not.toBeInTheDocument();
+	});
+
 	it('opens the item when its name is clicked', async () => {
 		renderTable();
 
@@ -149,6 +208,9 @@ describe('OrderableListTypeTable', () => {
 		).not.toBeInTheDocument();
 		expect(
 			screen.queryByRole('button', {name: 'add-item'})
+		).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole('button', {name: 'arrange-by-name'})
 		).not.toBeInTheDocument();
 		expect(
 			screen.queryByText(

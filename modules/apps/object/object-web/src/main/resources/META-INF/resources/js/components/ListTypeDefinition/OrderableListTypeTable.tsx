@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: LGPL-2.1-or-later OR LicenseRef-Liferay-DXP-EULA-2.0.0-2023-06
  */
 
+import ClayButton from '@clayui/button';
 import {
 	Highlight,
 	IOrderableTableAction,
@@ -12,6 +13,7 @@ import {
 import React, {createContext, useContext} from 'react';
 
 import {IModalState} from './ListTypeEntriesModal';
+import {sortByName} from './utils';
 
 interface IProps {
 	listTypeDefinitionId: number;
@@ -116,6 +118,8 @@ export default function OrderableListTypeTable({
 		},
 	];
 
+	const listTypeEntries = values.listTypeEntries ?? [];
+
 	return (
 		<OpenListTypeEntryContext.Provider value={openEditModal}>
 			{!readOnly && (
@@ -150,12 +154,28 @@ export default function OrderableListTypeTable({
 				getItemId={({id}) => String(id)}
 				getItemLabel={({name}) => name}
 				isItemMovable={() => !readOnly}
-				items={values.listTypeEntries ?? []}
+				items={listTypeEntries}
 				movableWhileSearching={false}
 				noItemsButtonLabel={Liferay.Language.get('add-item')}
 				noItemsDescription={Liferay.Language.get('no-items-were-found')}
 				noItemsTitle={Liferay.Language.get('no-items')}
 				onOrderChange={({items}) => setValues({listTypeEntries: items})}
+				toolbarItems={
+					!readOnly &&
+					listTypeEntries.length > 1 && (
+						<ClayButton
+							displayType="secondary"
+							onClick={() =>
+								setValues({
+									listTypeEntries:
+										sortByName(listTypeEntries),
+								})
+							}
+						>
+							{Liferay.Language.get('arrange-by-name')}
+						</ClayButton>
+					)
+				}
 			/>
 		</OpenListTypeEntryContext.Provider>
 	);
