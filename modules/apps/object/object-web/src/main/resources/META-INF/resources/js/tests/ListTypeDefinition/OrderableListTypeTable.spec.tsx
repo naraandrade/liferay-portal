@@ -56,6 +56,11 @@ describe('OrderableListTypeTable', () => {
 			screen.getAllByRole('link').map((link) => link.textContent)
 		).toEqual(['High', 'Medium', 'Low']);
 		expect(screen.getByText('key102')).toBeInTheDocument();
+		expect(
+			screen.getByText(
+				'arrange-the-items-in-the-order-you-want-the-new-order-is-saved-when-you-save-the-picklist'
+			)
+		).toBeInTheDocument();
 		expect(screen.getByText('erc-102')).toBeInTheDocument();
 	});
 
@@ -144,6 +149,11 @@ describe('OrderableListTypeTable', () => {
 		).not.toBeInTheDocument();
 		expect(
 			screen.queryByRole('button', {name: 'add-item'})
+		).not.toBeInTheDocument();
+		expect(
+			screen.queryByText(
+				'arrange-the-items-in-the-order-you-want-the-new-order-is-saved-when-you-save-the-picklist'
+			)
 		).not.toBeInTheDocument();
 	});
 });
