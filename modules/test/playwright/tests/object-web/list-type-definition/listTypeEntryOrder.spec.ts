@@ -162,3 +162,66 @@ test(
 		]);
 	}
 );
+
+test(
+	'can sort the picklist items by name and save the sorted order',
+	{tag: '@LPD-121922'},
+	async ({apiHelpers, listTypeDefinitionPage, page}) => {
+		const listTypeDefinition =
+			await apiHelpers.listTypeAdmin.postRandomListTypeDefinition();
+
+		apiHelpers.data.push({
+			id: listTypeDefinition.id,
+			type: 'listTypeDefinition',
+		});
+
+		const suffix = getRandomInt();
+
+		const itemNames = ['Level 10', 'level 2', 'Level 1', 'Basic'].map(
+			(name) => `${name} ${suffix}`
+		);
+
+		for (const [index, itemName] of itemNames.entries()) {
+			await apiHelpers.listTypeAdmin.postListTypeEntry({
+				key: `item${index}${suffix}`,
+				listTypeDefinitionExternalReferenceCode:
+					listTypeDefinition.externalReferenceCode,
+				name_i18n: {en_US: itemName},
+			});
+		}
+
+		const itemLinks = listTypeDefinitionPage.frameLocator.locator(
+			'.orderable-table .table-list-title a'
+		);
+
+		const sortedItemNames = [
+			itemNames[3],
+			itemNames[2],
+			itemNames[1],
+			itemNames[0],
+		];
+
+		await listTypeDefinitionPage.goto();
+
+		await page.getByRole('link', {name: listTypeDefinition.name}).click();
+
+		await expect(itemLinks).toHaveText(itemNames);
+
+		await listTypeDefinitionPage.frameLocator
+			.getByRole('button', {name: 'Arrange by Name'})
+			.click();
+
+		await expect(itemLinks).toHaveText(sortedItemNames);
+
+		await listTypeDefinitionPage.sidebarSaveButton.click();
+
+		await waitForAlert(
+			page,
+			'Success:The picklist was updated successfully.'
+		);
+
+		await page.getByRole('link', {name: listTypeDefinition.name}).click();
+
+		await expect(itemLinks).toHaveText(sortedItemNames);
+	}
+);
