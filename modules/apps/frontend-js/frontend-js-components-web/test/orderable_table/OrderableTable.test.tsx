@@ -284,6 +284,44 @@ describe('OrderableTable', () => {
 		);
 	});
 
+	it('does not move rows while searching when told so', async () => {
+		const onOrderChange = jest.fn();
+
+		render(
+			<OrderableTable
+				{...DEFAULT_PROPS}
+				items={THREE_ITEMS}
+				movableWhileSearching={false}
+				onOrderChange={onOrderChange}
+			/>
+		);
+
+		const handle = screen.getByRole('button', {name: 'drag-One'});
+
+		expect(handle).not.toHaveAttribute('aria-disabled', 'true');
+
+		await userEvent.type(screen.getByPlaceholderText('search'), 'o');
+
+		expect(getRowNames()).toEqual(['One', 'Two']);
+		expect(handle).toHaveAttribute('aria-disabled', 'true');
+		expect(handle).toHaveAttribute(
+			'title',
+			'clear-the-search-to-arrange-the-order'
+		);
+
+		handle.focus();
+
+		await userEvent.keyboard('{Enter}{ArrowDown}{Enter}');
+
+		expect(getRowNames()).toEqual(['One', 'Two']);
+		expect(onOrderChange).not.toHaveBeenCalled();
+
+		await userEvent.clear(screen.getByPlaceholderText('search'));
+
+		expect(handle).not.toHaveAttribute('aria-disabled', 'true');
+		expect(handle).not.toHaveAttribute('title');
+	});
+
 	it('highlights the search as text', async () => {
 		render(
 			<OrderableTable
