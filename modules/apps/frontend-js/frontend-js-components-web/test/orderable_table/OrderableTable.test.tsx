@@ -84,6 +84,35 @@ describe('OrderableTable', () => {
 		expect(screen.getByPlaceholderText('search')).toBeInTheDocument();
 	});
 
+	it('shows the toolbar items next to the search', () => {
+		render(
+			<OrderableTable
+				{...DEFAULT_PROPS}
+				toolbarItems={<button type="button">Arrange by Name</button>}
+			/>
+		);
+
+		expect(screen.getByPlaceholderText('search')).toBeInTheDocument();
+		expect(
+			screen.getByRole('button', {name: 'Arrange by Name'})
+		).toBeInTheDocument();
+	});
+
+	it('shows the toolbar items without the search', () => {
+		render(
+			<OrderableTable
+				{...DEFAULT_PROPS}
+				showSearch={false}
+				toolbarItems={<button type="button">Arrange by Name</button>}
+			/>
+		);
+
+		expect(screen.queryByPlaceholderText('search')).not.toBeInTheDocument();
+		expect(
+			screen.getByRole('button', {name: 'Arrange by Name'})
+		).toBeInTheDocument();
+	});
+
 	it('announces the new position and the total after a move', async () => {
 		render(<OrderableTable {...DEFAULT_PROPS} items={THREE_ITEMS} />);
 

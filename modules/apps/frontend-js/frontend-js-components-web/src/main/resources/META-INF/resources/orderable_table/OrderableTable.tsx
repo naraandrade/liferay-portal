@@ -61,6 +61,7 @@ export interface IOrderableTableProps<T extends object> {
 	showHeader?: boolean;
 	showSearch?: boolean;
 	title?: string;
+	toolbarItems?: React.ReactNode;
 }
 
 type TDropPosition = 'bottom' | 'top';
@@ -515,6 +516,7 @@ function OrderableTable<T extends object>({
 	showHeader = true,
 	showSearch = true,
 	title,
+	toolbarItems,
 }: IOrderableTableProps<T>) {
 	const [announcement, setAnnouncement] = useState('');
 	const [items, setItems] = useState(initialItems);
@@ -550,7 +552,7 @@ function OrderableTable<T extends object>({
 			)}
 
 			<ClayLayout.SheetSection>
-				{(showSearch || hasCreationMenu) && (
+				{(showSearch || hasCreationMenu || !!toolbarItems) && (
 					<ManagementToolbar.Container>
 						<ManagementToolbar.ItemList expand>
 							{showSearch && (
@@ -580,6 +582,12 @@ function OrderableTable<T extends object>({
 											</ClayInput.GroupInsetItem>
 										</ClayInput.GroupItem>
 									</ClayInput.Group>
+								</ManagementToolbar.Item>
+							)}
+
+							{!!toolbarItems && (
+								<ManagementToolbar.Item>
+									{toolbarItems}
 								</ManagementToolbar.Item>
 							)}
 
