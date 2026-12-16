@@ -52,6 +52,7 @@ export interface IOrderableTableProps<T extends object> {
 	getItemLabel?: (item: T) => string;
 	isItemMovable?: (item: T) => boolean;
 	items: Array<T>;
+	movableWhileSearching?: boolean;
 	noItemsButtonLabel?: string;
 	noItemsDescription: string;
 	noItemsTitle: string;
@@ -102,6 +103,7 @@ function Row<T extends object>({
 	item,
 	label,
 	movable,
+	moveDisabled,
 	onDragEnd,
 	onDragHover,
 	onHandleBlur,
@@ -118,6 +120,7 @@ function Row<T extends object>({
 	item: T;
 	label: string;
 	movable: boolean;
+	moveDisabled: boolean;
 	onDragEnd: () => void;
 	onDragHover: (position: TDropPosition) => void;
 	onHandleBlur: () => void;
@@ -128,7 +131,7 @@ function Row<T extends object>({
 	const tableRowRef = useRef<HTMLTableRowElement>(null);
 
 	const [{isDragging}, dragRef] = useDrag({
-		canDrag: () => movable,
+		canDrag: () => movable && !moveDisabled,
 		collect: (monitor) => ({
 			isDragging: monitor.isDragging(),
 		}),
@@ -195,15 +198,24 @@ function Row<T extends object>({
 
 				{movable && (
 					<ClayButtonWithIcon
+						aria-disabled={moveDisabled}
 						aria-label={Liferay.Util.sub(
 							Liferay.Language.get('drag-x'),
 							label
 						)}
+						className={classNames({disabled: moveDisabled})}
 						displayType={null}
 						onBlur={onHandleBlur}
-						onKeyDown={onHandleKeyDown}
+						onKeyDown={moveDisabled ? undefined : onHandleKeyDown}
 						size="sm"
 						symbol="drag"
+						title={
+							moveDisabled
+								? Liferay.Language.get(
+										'clear-the-search-to-arrange-the-order'
+									)
+								: undefined
+						}
 					/>
 				)}
 			</ClayTable.Cell>
@@ -286,6 +298,7 @@ function Table<T extends object>({
 	getItemLabel,
 	isItemMovable,
 	items,
+	moveDisabled,
 	onMove,
 	onRowClick,
 	query,
@@ -297,6 +310,7 @@ function Table<T extends object>({
 	getItemLabel: (item: T) => string;
 	isItemMovable?: (item: T) => boolean;
 	items: Array<T>;
+	moveDisabled: boolean;
 	onMove: (draggedIndex: number, targetIndex: number) => void;
 	onRowClick?: ({item}: {item: T}) => void;
 	query: string;
@@ -455,6 +469,7 @@ function Table<T extends object>({
 						key={getItemId(item)}
 						label={getItemLabel(item)}
 						movable={!isItemMovable || isItemMovable(item)}
+						moveDisabled={moveDisabled}
 						onDragEnd={() => setInsertionIndex(null)}
 						onDragHover={(position) => {
 							const nextIndex =
@@ -491,6 +506,7 @@ function OrderableTable<T extends object>({
 	getItemLabel,
 	isItemMovable,
 	items: initialItems,
+	movableWhileSearching = true,
 	noItemsButtonLabel,
 	noItemsDescription,
 	noItemsTitle,
@@ -618,6 +634,7 @@ function OrderableTable<T extends object>({
 							getItemLabel={getItemLabel ?? defaultGetItemLabel}
 							isItemMovable={isItemMovable}
 							items={visibleItems}
+							moveDisabled={!movableWhileSearching && !!query}
 							onMove={(draggedIndex, targetIndex) => {
 								const orderedVisibleItems = [...visibleItems];
 
