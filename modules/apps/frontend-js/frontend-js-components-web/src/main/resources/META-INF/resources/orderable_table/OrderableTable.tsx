@@ -508,6 +508,7 @@ function OrderableTable<T extends object>({
 	showSearch = true,
 	title,
 }: IOrderableTableProps<T>) {
+	const [announcement, setAnnouncement] = useState('');
 	const [items, setItems] = useState(initialItems);
 	const [query, setQuery] = useState('');
 
@@ -614,6 +615,10 @@ function OrderableTable<T extends object>({
 					</ManagementToolbar.Container>
 				)}
 
+				<span aria-live="polite" className="sr-only">
+					{announcement}
+				</span>
+
 				{visibleItems.length ? (
 
 					// @ts-ignore
@@ -650,6 +655,23 @@ function OrderableTable<T extends object>({
 								);
 
 								setItems(orderedItems);
+
+								const movedItem = visibleItems[draggedIndex];
+
+								setAnnouncement(
+									Liferay.Util.sub(
+										Liferay.Language.get(
+											'x-moved-to-position-x-of-x'
+										),
+										(getItemLabel ?? defaultGetItemLabel)(
+											movedItem
+										),
+										String(
+											orderedItems.indexOf(movedItem) + 1
+										),
+										String(orderedItems.length)
+									)
+								);
 
 								onOrderChange({
 									items: orderedItems,
