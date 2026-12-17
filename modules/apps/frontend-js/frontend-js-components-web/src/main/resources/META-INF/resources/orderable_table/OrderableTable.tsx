@@ -52,6 +52,7 @@ export interface IOrderableTableProps<T extends object> {
 	getItemLabel?: (item: T) => string;
 	isItemMovable?: (item: T) => boolean;
 	items: Array<T>;
+	lockedItemTitle?: string;
 	movableWhileSearching?: boolean;
 	noItemsButtonLabel?: string;
 	noItemsDescription: string;
@@ -103,6 +104,7 @@ function Row<T extends object>({
 	isMoving,
 	item,
 	label,
+	lockedItemTitle,
 	movable,
 	moveDisabled,
 	onDragEnd,
@@ -120,6 +122,7 @@ function Row<T extends object>({
 	isMoving: boolean;
 	item: T;
 	label: string;
+	lockedItemTitle?: string;
 	movable: boolean;
 	moveDisabled: boolean;
 	onDragEnd: () => void;
@@ -196,6 +199,17 @@ function Row<T extends object>({
 						)}
 					</span>
 				) : null}
+
+				{!movable && lockedItemTitle && (
+					<span
+						className="orderable-table-lock"
+						title={lockedItemTitle}
+					>
+						<ClayIcon symbol="lock" />
+
+						<span className="sr-only">{lockedItemTitle}</span>
+					</span>
+				)}
 
 				{movable && (
 					<ClayButtonWithIcon
@@ -299,6 +313,7 @@ function Table<T extends object>({
 	getItemLabel,
 	isItemMovable,
 	items,
+	lockedItemTitle,
 	moveDisabled,
 	onMove,
 	onRowClick,
@@ -311,6 +326,7 @@ function Table<T extends object>({
 	getItemLabel: (item: T) => string;
 	isItemMovable?: (item: T) => boolean;
 	items: Array<T>;
+	lockedItemTitle?: string;
 	moveDisabled: boolean;
 	onMove: (draggedIndex: number, targetIndex: number) => void;
 	onRowClick?: ({item}: {item: T}) => void;
@@ -469,6 +485,7 @@ function Table<T extends object>({
 						item={item}
 						key={getItemId(item)}
 						label={getItemLabel(item)}
+						lockedItemTitle={lockedItemTitle}
 						movable={!isItemMovable || isItemMovable(item)}
 						moveDisabled={moveDisabled}
 						onDragEnd={() => setInsertionIndex(null)}
@@ -507,6 +524,7 @@ function OrderableTable<T extends object>({
 	getItemLabel,
 	isItemMovable,
 	items: initialItems,
+	lockedItemTitle,
 	movableWhileSearching = true,
 	noItemsButtonLabel,
 	noItemsDescription,
@@ -647,6 +665,7 @@ function OrderableTable<T extends object>({
 							getItemLabel={getItemLabel ?? defaultGetItemLabel}
 							isItemMovable={isItemMovable}
 							items={visibleItems}
+							lockedItemTitle={lockedItemTitle}
 							moveDisabled={!movableWhileSearching && !!query}
 							onMove={(draggedIndex, targetIndex) => {
 								const orderedVisibleItems = [...visibleItems];
