@@ -15,6 +15,8 @@ ObjectDefinition objectDefinition = (ObjectDefinition)request.getAttribute(Objec
 	module="{EditObjectDefinitionPriorities} from object-web"
 	props='<%=
 		HashMapBuilder.<String, Object>put(
+			"metadataObjectFieldNames", ObjectFieldUtil.getMetadataObjectFieldNamesJSONArray()
+		).put(
 			"objectDefinitionExternalReferenceCode", objectDefinition.getExternalReferenceCode()
 		).build()
 	%>'
