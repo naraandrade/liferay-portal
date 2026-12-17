@@ -4661,6 +4661,136 @@ arrangeOrderTest.describe(
 				);
 			}
 		);
+
+		arrangeOrderTest(
+			'can search the object fields and relationships, which cannot be moved during the search',
+			{tag: '@LPD-117774'},
+			async ({apiHelpers, objectFieldsPage, page}) => {
+				const objectFieldLabel1 = `textField${getRandomInt()}`;
+				const objectFieldLabel2 = `textField${getRandomInt()}`;
+
+				const objectDefinition =
+					await apiHelpers.objectAdmin.postRandomObjectDefinition({
+						objectFields: [
+							{
+								DBType: 'String',
+								businessType: 'Text',
+								label: {en_US: objectFieldLabel1},
+								name: objectFieldLabel1,
+							},
+							{
+								DBType: 'String',
+								businessType: 'Text',
+								label: {en_US: objectFieldLabel2},
+								name: objectFieldLabel2,
+							},
+						],
+						status: {code: 0},
+					});
+
+				apiHelpers.data.push({
+					id: objectDefinition.id,
+					type: 'objectDefinition',
+				});
+
+				await objectFieldsPage.goto(objectDefinition.label.en_US);
+
+				await expect(
+					objectFieldsPage.addObjectFieldButton
+				).toBeVisible();
+
+				await clickAndExpectToBeVisible({
+					target: objectFieldsPage.iframeLocator.getByRole(
+						'heading',
+						{
+							name: 'Arrange Fields and Relationships',
+						}
+					),
+					trigger: page.getByRole('button', {name: 'Arrange Order'}),
+				});
+
+				const dragButton = objectFieldsPage.iframeLocator.getByRole(
+					'button',
+					{name: `Drag ${objectFieldLabel1}`}
+				);
+
+				await expect(dragButton).not.toHaveAttribute(
+					'aria-disabled',
+					'true'
+				);
+
+				await objectFieldsPage.iframeLocator
+					.getByPlaceholder('Search')
+					.fill(objectFieldLabel1);
+
+				const rows = objectFieldsPage.iframeLocator.locator(
+					'.orderable-table tbody tr'
+				);
+
+				await expect(rows).toHaveCount(1);
+				await expect(rows).toContainText(objectFieldLabel1);
+
+				await expect(dragButton).toHaveAttribute(
+					'aria-disabled',
+					'true'
+				);
+				await expect(dragButton).toHaveAttribute(
+					'title',
+					'Clear the search to arrange the order.'
+				);
+			}
+		);
+
+		arrangeOrderTest(
+			'cannot move the default system object fields in the arrange order panel',
+			{tag: '@LPD-117774'},
+			async ({apiHelpers, objectFieldsPage, page}) => {
+				const objectDefinition =
+					await apiHelpers.objectAdmin.postRandomObjectDefinition({
+						status: {code: 0},
+					});
+
+				apiHelpers.data.push({
+					id: objectDefinition.id,
+					type: 'objectDefinition',
+				});
+
+				await objectFieldsPage.goto(objectDefinition.label.en_US);
+
+				await expect(
+					objectFieldsPage.addObjectFieldButton
+				).toBeVisible();
+
+				await clickAndExpectToBeVisible({
+					target: objectFieldsPage.iframeLocator.getByRole(
+						'heading',
+						{
+							name: 'Arrange Fields and Relationships',
+						}
+					),
+					trigger: page.getByRole('button', {name: 'Arrange Order'}),
+				});
+
+				const row = objectFieldsPage.iframeLocator
+					.locator('.orderable-table tbody tr')
+					.filter({hasText: 'Create Date'});
+
+				await expect(row).toBeHidden();
+
+				await objectFieldsPage.iframeLocator
+					.getByLabel('Show Default System Fields')
+					.check();
+
+				await expect(
+					row.getByTitle(
+						'Liferay sets the order of the default system fields.'
+					)
+				).toBeVisible();
+				await expect(
+					row.getByRole('button', {name: 'Drag Create Date'})
+				).toBeHidden();
+			}
+		);
 	}
 );
 
