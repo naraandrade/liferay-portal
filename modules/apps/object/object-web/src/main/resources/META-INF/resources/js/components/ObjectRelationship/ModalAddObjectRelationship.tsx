@@ -191,6 +191,14 @@ export function ModalAddObjectRelationship({
 								/>
 							) : undefined}
 						</ObjectRelationshipFormBase>
+
+						{Liferay.FeatureFlags['LPD-110248'] && (
+							<p className="mb-0 text-secondary">
+								{Liferay.Language.get(
+									'new-items-are-added-at-the-end-of-the-order'
+								)}
+							</p>
+						)}
 					</ClayForm>
 				</ClayModal.Body>
 

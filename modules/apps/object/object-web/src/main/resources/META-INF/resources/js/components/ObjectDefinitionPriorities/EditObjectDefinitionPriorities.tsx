@@ -10,7 +10,10 @@ import {sub} from 'frontend-js-web';
 import React from 'react';
 
 import FDSSourceDataRenderer from '../FDSPropsTransformer/FDSSourceDataRenderer';
-import {ObjectDefinitionPriorityRow} from './objectDefinitionPrioritiesUtil';
+import {
+	ObjectDefinitionPriorityRow,
+	getObjectDefinitionPriorityRowId,
+} from './objectDefinitionPrioritiesUtil';
 import {useObjectDefinitionPriorities} from './useObjectDefinitionPriorities';
 
 import './EditObjectDefinitionPriorities.scss';
@@ -29,7 +32,10 @@ export default function EditObjectDefinitionPriorities({
 	const {
 		loading,
 		metadataRowsCount,
+		moveRows,
+		moved,
 		objectDefinitionLabel,
+		save,
 		setShowMetadataRows,
 		showMetadataRows,
 		visibleRows,
@@ -44,7 +50,8 @@ export default function EditObjectDefinitionPriorities({
 
 	return (
 		<SidePanelContent
-			readOnly
+			onSave={save}
+			readOnly={!moved}
 			title={Liferay.Language.get('arrange-fields-and-relationships')}
 		>
 			<div className="lfr-object__edit-object-definition-priorities">
@@ -87,7 +94,7 @@ export default function EditObjectDefinitionPriorities({
 							name: 'source',
 						},
 					]}
-					getItemId={({id}) => id}
+					getItemId={getObjectDefinitionPriorityRowId}
 					isItemMovable={({metadata}) => !metadata}
 					items={visibleRows}
 					lockedItemTitle={Liferay.Language.get(
@@ -98,7 +105,7 @@ export default function EditObjectDefinitionPriorities({
 						'sorry,-no-results-were-found'
 					)}
 					noItemsTitle={Liferay.Language.get('no-results-found')}
-					onOrderChange={() => {}}
+					onOrderChange={({items}) => moveRows(items)}
 				/>
 			</div>
 		</SidePanelContent>
