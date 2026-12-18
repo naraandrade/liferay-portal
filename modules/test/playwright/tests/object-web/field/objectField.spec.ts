@@ -4,6 +4,7 @@
  */
 
 import {
+	ObjectActionAPI,
 	ObjectDefinition,
 	ObjectDefinitionAPI,
 	ObjectField,
@@ -18,6 +19,8 @@ import {dataApiHelpersTest} from '../../../fixtures/dataApiHelpersTest';
 import {featureFlagsTest} from '../../../fixtures/featureFlagsTest';
 import {loginTest} from '../../../fixtures/loginTest';
 import {objectPagesTest} from '../../../fixtures/objectPagesTest';
+import {DataApiHelpers} from '../../../helpers/ApiHelpers';
+import {liferayConfig} from '../../../liferay.config';
 import {ObjectFieldsPage} from '../../../pages/object-web/object-fields/ObjectFieldsPage';
 import {clickAndExpectToBeVisible} from '../../../utils/clickAndExpectToBeVisible';
 import {getRandomInt} from '../../../utils/getRandomInt';
@@ -4589,6 +4592,102 @@ test.describe('Manage object field descriptions', () => {
 	);
 });
 
+async function moveArrangeOrderItem({
+	key,
+	label,
+	objectFieldsPage,
+	page,
+	times,
+}: {
+	key: 'ArrowDown' | 'ArrowUp';
+	label: string;
+	objectFieldsPage: ObjectFieldsPage;
+	page: Page;
+	times: number;
+}) {
+	await objectFieldsPage.iframeLocator
+		.getByRole('button', {name: `Drag ${label}`})
+		.focus();
+
+	await page.keyboard.press('Enter');
+
+	for (let i = 0; i < times; i++) {
+		await page.keyboard.press(key);
+	}
+
+	await page.keyboard.press('Enter');
+}
+
+async function openArrangeOrderPanel(
+	objectFieldsPage: ObjectFieldsPage,
+	page: Page
+) {
+	await clickAndExpectToBeVisible({
+		target: objectFieldsPage.iframeLocator.getByRole('heading', {
+			name: 'Arrange Fields and Relationships',
+		}),
+		trigger: page.getByRole('button', {name: 'Arrange Order'}),
+	});
+
+	return objectFieldsPage.iframeLocator.locator(
+		'.orderable-table .table-list-title'
+	);
+}
+
+async function postArrangeOrderObjectDefinition(apiHelpers: DataApiHelpers) {
+	const objectFieldLabels = [
+		`textField${getRandomInt()}`,
+		`textField${getRandomInt()}`,
+	];
+
+	const objectDefinition1 =
+		await apiHelpers.objectAdmin.postRandomObjectDefinition({
+			objectFields: objectFieldLabels.map((objectFieldLabel) => ({
+				DBType: 'String',
+				businessType: 'Text',
+				label: {en_US: objectFieldLabel},
+				name: objectFieldLabel,
+			})),
+			status: {code: 0},
+		});
+
+	apiHelpers.data.push({
+		id: objectDefinition1.id,
+		type: 'objectDefinition',
+	});
+
+	const objectDefinition2 =
+		await apiHelpers.objectAdmin.postRandomObjectDefinition({
+			status: {code: 0},
+		});
+
+	apiHelpers.data.push({
+		id: objectDefinition2.id,
+		type: 'objectDefinition',
+	});
+
+	const objectRelationshipLabels = [
+		`relationship${getRandomInt()}`,
+		`relationship${getRandomInt()}`,
+	];
+
+	for (const objectRelationshipLabel of objectRelationshipLabels) {
+		await postObjectRelationship({
+			apiHelpers,
+			label: objectRelationshipLabel,
+			objectDefinition1,
+			objectDefinition2,
+			type: 'oneToMany',
+		});
+	}
+
+	return {
+		objectDefinition: objectDefinition1,
+		objectFieldLabels,
+		objectRelationshipLabels,
+	};
+}
+
 arrangeOrderTest.describe(
 	'Arrange the order of object fields and relationships',
 	() => {
@@ -4789,6 +4888,258 @@ arrangeOrderTest.describe(
 				await expect(
 					row.getByRole('button', {name: 'Drag Create Date'})
 				).toBeHidden();
+			}
+		);
+
+		arrangeOrderTest(
+			'can save the order of the object fields and relationships, which the tabs then follow',
+			{tag: '@LPD-117775'},
+			async ({
+				apiHelpers,
+				objectFieldsPage,
+				objectRelationshipsPage,
+				page,
+			}) => {
+				const {
+					objectDefinition,
+					objectFieldLabels: [objectFieldLabel1, objectFieldLabel2],
+					objectRelationshipLabels: [
+						objectRelationshipLabel1,
+						objectRelationshipLabel2,
+					],
+				} = await postArrangeOrderObjectDefinition(apiHelpers);
+
+				const objectActionAPIClient =
+					await apiHelpers.buildRestClient(ObjectActionAPI);
+
+				await objectActionAPIClient.postObjectDefinitionByExternalReferenceCodeObjectAction(
+					objectDefinition.externalReferenceCode!,
+					{
+						active: true,
+						label: {en_US: 'Action Label'},
+						name: 'actionName' + getRandomInt(),
+						objectActionExecutorKey: 'webhook',
+						objectActionTriggerKey: 'onAfterAdd',
+						parameters: {
+							secret: '',
+							url: liferayConfig.environment.baseUrl,
+						},
+					}
+				);
+
+				const objectValidationRuleAPIClient =
+					await apiHelpers.buildRestClient(ObjectValidationRuleAPI);
+
+				await objectValidationRuleAPIClient.postObjectDefinitionByExternalReferenceCodeObjectValidationRule(
+					objectDefinition.externalReferenceCode!,
+					{
+						active: true,
+						engine: 'ddm',
+						errorLabel: {en_US: 'Error'},
+						name: {en_US: 'Validation'},
+						objectValidationRuleSettings: [],
+						script: `contains(${objectFieldLabel1}, "test")`,
+						system: false,
+					}
+				);
+
+				await objectFieldsPage.goto(objectDefinition.label!.en_US);
+
+				const itemTitles = await openArrangeOrderPanel(
+					objectFieldsPage,
+					page
+				);
+
+				await expect(itemTitles).toHaveText([
+					objectFieldLabel1,
+					objectFieldLabel2,
+					objectRelationshipLabel1,
+					objectRelationshipLabel2,
+				]);
+
+				await moveArrangeOrderItem({
+					key: 'ArrowUp',
+					label: objectRelationshipLabel2,
+					objectFieldsPage,
+					page,
+					times: 3,
+				});
+				await moveArrangeOrderItem({
+					key: 'ArrowDown',
+					label: objectFieldLabel1,
+					objectFieldsPage,
+					page,
+					times: 1,
+				});
+
+				const orderedLabels = [
+					objectRelationshipLabel2,
+					objectFieldLabel2,
+					objectFieldLabel1,
+					objectRelationshipLabel1,
+				];
+
+				await expect(itemTitles).toHaveText(orderedLabels);
+
+				await objectFieldsPage.iframeLocator
+					.getByRole('button', {name: 'Save'})
+					.click();
+
+				await waitForAlert(
+					page,
+					`Success:The order of ${objectDefinition.label!.en_US} fields and relationships was saved.`
+				);
+
+				await page.reload();
+
+				await objectFieldsPage.fieldsTabItem.click();
+
+				await expect(
+					page.locator('tbody > tr').filter({
+						hasText: new RegExp(
+							`${objectFieldLabel1}|${objectFieldLabel2}`
+						),
+					})
+				).toContainText([objectFieldLabel2, objectFieldLabel1]);
+
+				await expect(
+					await openArrangeOrderPanel(objectFieldsPage, page)
+				).toHaveText(orderedLabels);
+
+				await page.reload();
+
+				await objectRelationshipsPage.relationshipTabItem.click();
+
+				await expect(
+					page.locator('tbody > tr').filter({
+						hasText: new RegExp(
+							`${objectRelationshipLabel1}|${objectRelationshipLabel2}`
+						),
+					})
+				).toContainText([
+					objectRelationshipLabel2,
+					objectRelationshipLabel1,
+				]);
+
+				const objectDefinitionAPIClient =
+					await apiHelpers.buildRestClient(ObjectDefinitionAPI);
+
+				const {
+					body: {
+						objectActions,
+						objectFields,
+						objectRelationships,
+						objectValidationRules,
+					},
+				} =
+					await objectDefinitionAPIClient.getObjectDefinitionByExternalReferenceCode(
+						objectDefinition.externalReferenceCode!
+					);
+
+				expect(objectActions).toHaveLength(1);
+				expect(objectFields!.map(({name}) => name)).toEqual(
+					expect.arrayContaining([
+						objectFieldLabel1,
+						objectFieldLabel2,
+					])
+				);
+				expect(objectRelationships).toHaveLength(2);
+				expect(objectValidationRules).toHaveLength(1);
+			}
+		);
+
+		arrangeOrderTest(
+			'keeps the stored order of the object fields and relationships when the panel is not saved',
+			{tag: '@LPD-117775'},
+			async ({apiHelpers, objectFieldsPage, page}) => {
+				const {
+					objectDefinition,
+					objectFieldLabels,
+					objectRelationshipLabels,
+				} = await postArrangeOrderObjectDefinition(apiHelpers);
+
+				await objectFieldsPage.goto(objectDefinition.label!.en_US);
+
+				const itemTitles = await openArrangeOrderPanel(
+					objectFieldsPage,
+					page
+				);
+
+				await moveArrangeOrderItem({
+					key: 'ArrowDown',
+					label: objectFieldLabels[0],
+					objectFieldsPage,
+					page,
+					times: 1,
+				});
+
+				await expect(itemTitles).toHaveText([
+					objectFieldLabels[1],
+					objectFieldLabels[0],
+					...objectRelationshipLabels,
+				]);
+
+				await page.reload();
+
+				await objectFieldsPage.fieldsTabItem.click();
+
+				await expect(
+					await openArrangeOrderPanel(objectFieldsPage, page)
+				).toHaveText([
+					...objectFieldLabels,
+					...objectRelationshipLabels,
+				]);
+			}
+		);
+
+		arrangeOrderTest(
+			'lists a new object field at the end of the order',
+			{tag: '@LPD-117775'},
+			async ({apiHelpers, objectFieldsPage, page}) => {
+				const {
+					objectDefinition,
+					objectFieldLabels,
+					objectRelationshipLabels,
+				} = await postArrangeOrderObjectDefinition(apiHelpers);
+
+				await objectFieldsPage.goto(objectDefinition.label!.en_US);
+
+				await objectFieldsPage.addObjectFieldButton.click();
+
+				await expect(
+					page.getByText(
+						'New items are added at the end of the order.'
+					)
+				).toBeVisible();
+
+				const objectFieldLabel = `textField${getRandomInt()}`;
+
+				await objectFieldsPage.objectFieldLabelInput.fill(
+					objectFieldLabel
+				);
+
+				await objectFieldsPage.objectFieldOptionsDropdown.click();
+
+				await page
+					.getByRole('option', {exact: true, name: 'Text'})
+					.click();
+
+				const navigation = page.waitForNavigation({
+					timeout: 10000,
+					waitUntil: 'load',
+				});
+
+				await objectFieldsPage.saveButton.click();
+
+				await navigation;
+
+				await expect(
+					await openArrangeOrderPanel(objectFieldsPage, page)
+				).toHaveText([
+					...objectFieldLabels,
+					...objectRelationshipLabels,
+					objectFieldLabel,
+				]);
 			}
 		);
 	}
