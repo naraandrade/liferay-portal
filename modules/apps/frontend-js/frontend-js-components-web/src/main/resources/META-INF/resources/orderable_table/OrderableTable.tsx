@@ -29,6 +29,7 @@ export interface IOrderableTableAction<T> {
 }
 
 export interface IOrderableTableField<T> {
+	arrangeable?: boolean;
 	className?: string;
 	contentRenderer?: {
 		component: React.ComponentType<{item: T; query: string}>;
@@ -602,7 +603,58 @@ function OrderableTable<T extends object>({
 
 	const visibleItems = filterItems(items, fields, query);
 
+	const arrangeableFields = fields.filter((field) => field.arrangeable);
+
+	const isMovable = (item: T) => !isItemMovable || isItemMovable(item);
+
+	const hasArrangeBy =
+		!!arrangeableFields.length && items.filter(isMovable).length > 1;
+
 	const hasCreationMenu = !!creationMenuItems?.length;
+
+	const arrangeBy = (field: IOrderableTableField<T>) => {
+		const collator = new Intl.Collator(
+			Liferay.ThemeDisplay.getBCP47LanguageId(),
+			{numeric: true, sensitivity: 'base'}
+		);
+
+		const arrangedMovableItems = items
+			.filter(isMovable)
+			.sort((item1, item2) =>
+				collator.compare(
+					getFieldText(item1, field),
+					getFieldText(item2, field)
+				)
+			);
+
+		// The items that cannot move keep their places and the others are
+		// arranged around them, whether a search hides them or not
+
+		let movableIndex = 0;
+
+		const arrangedItems = items.map((item) =>
+			isMovable(item) ? arrangedMovableItems[movableIndex++] : item
+		);
+
+		setAnnouncement(({count}) => ({
+			count: count + 1,
+			text: Liferay.Util.sub(
+				Liferay.Language.get('items-arranged-by-x'),
+				field.label
+			),
+		}));
+
+		if (arrangedItems.every((item, index) => item === items[index])) {
+			return;
+		}
+
+		setItems(arrangedItems);
+
+		onOrderChange({
+			items: arrangedItems,
+			order: arrangedItems.map(getItemId),
+		});
+	};
 
 	const defaultGetItemLabel = (item: T) => {
 		const {label} = item as {label?: unknown};
@@ -628,7 +680,7 @@ function OrderableTable<T extends object>({
 			)}
 
 			<ClayLayout.SheetSection>
-				{(showSearch || hasCreationMenu) && (
+				{(showSearch || hasArrangeBy || hasCreationMenu) && (
 					<ManagementToolbar.Container>
 						<ManagementToolbar.ItemList expand>
 							{showSearch && (
@@ -658,6 +710,47 @@ function OrderableTable<T extends object>({
 											</ClayInput.GroupInsetItem>
 										</ClayInput.GroupItem>
 									</ClayInput.Group>
+								</ManagementToolbar.Item>
+							)}
+
+							{hasArrangeBy && (
+								<ManagementToolbar.Item>
+									{arrangeableFields.length > 1 ? (
+										<ClayDropDownWithItems
+											items={arrangeableFields.map(
+												(field) => ({
+													label: field.label,
+													onClick: () =>
+														arrangeBy(field),
+												})
+											)}
+											trigger={
+												<ClayButton displayType="secondary">
+													{Liferay.Language.get(
+														'arrange-by'
+													)}
+
+													<span className="inline-item inline-item-after">
+														<ClayIcon symbol="caret-bottom" />
+													</span>
+												</ClayButton>
+											}
+										/>
+									) : (
+										<ClayButton
+											displayType="secondary"
+											onClick={() =>
+												arrangeBy(arrangeableFields[0])
+											}
+										>
+											{Liferay.Util.sub(
+												Liferay.Language.get(
+													'arrange-by-x'
+												),
+												arrangeableFields[0].label
+											)}
+										</ClayButton>
+									)}
 								</ManagementToolbar.Item>
 							)}
 

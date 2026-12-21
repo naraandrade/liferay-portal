@@ -15,6 +15,7 @@ import {checkAccessibility} from '@liferay/layout-js-components-web/test/__lib__
 import OrderableTable from '../../src/main/resources/META-INF/resources/orderable_table/OrderableTable';
 
 interface IItem {
+	description?: string;
 	id: string;
 	label: string;
 	locked?: boolean;
@@ -29,6 +30,17 @@ const THREE_ITEMS: IItem[] = [
 	{id: 'one', label: 'One'},
 	{id: 'two', label: 'Two'},
 	{id: 'three', label: 'Three'},
+];
+
+const ARRANGEABLE_FIELDS = [
+	{arrangeable: true, label: 'Name', name: 'label'},
+	{arrangeable: true, label: 'Description', name: 'description'},
+];
+
+const UNARRANGED_ITEMS: IItem[] = [
+	{description: 'b', id: 'ten', label: 'item 10'},
+	{description: 'c', id: 'two', label: 'Item 2'},
+	{description: 'a', id: 'one', label: 'item 1'},
 ];
 
 const DEFAULT_PROPS = {
@@ -190,6 +202,167 @@ describe('OrderableTable', () => {
 		expect(getRowNames()).toEqual(['Three', 'Two']);
 		expect(
 			screen.getByText('Two,3,3-moved-to-position-x-of-x')
+		).toBeInTheDocument();
+	});
+
+	it('arranges the items by the only arrangeable field in natural order', async () => {
+		const onOrderChange = jest.fn();
+
+		render(
+			<OrderableTable
+				{...DEFAULT_PROPS}
+				fields={[ARRANGEABLE_FIELDS[0]]}
+				items={UNARRANGED_ITEMS}
+				onOrderChange={onOrderChange}
+			/>
+		);
+
+		await userEvent.click(
+			screen.getByRole('button', {name: 'arrange-by-Name'})
+		);
+
+		expect(getRowNames()).toEqual(['item 1', 'Item 2', 'item 10']);
+		expect(
+			screen.getByText('items-arranged-by-Name').parentElement
+		).toHaveAttribute('aria-live', 'polite');
+		expect(onOrderChange).toHaveBeenCalledTimes(1);
+		expect(onOrderChange).toHaveBeenCalledWith({
+			items: [
+				UNARRANGED_ITEMS[2],
+				UNARRANGED_ITEMS[1],
+				UNARRANGED_ITEMS[0],
+			],
+			order: ['one', 'two', 'ten'],
+		});
+
+		await userEvent.click(
+			screen.getByRole('button', {name: 'arrange-by-Name'})
+		);
+
+		expect(onOrderChange).toHaveBeenCalledTimes(1);
+	});
+
+	it('lists the arrangeable fields when there are several', async () => {
+		const onOrderChange = jest.fn();
+
+		render(
+			<OrderableTable
+				{...DEFAULT_PROPS}
+				fields={ARRANGEABLE_FIELDS}
+				items={UNARRANGED_ITEMS}
+				onOrderChange={onOrderChange}
+			/>
+		);
+
+		await userEvent.click(screen.getByRole('button', {name: 'arrange-by'}));
+
+		expect(getMenuItems()).toEqual(['Name', 'Description']);
+
+		await userEvent.click(
+			screen.getByRole('menuitem', {name: 'Description'})
+		);
+
+		expect(getRowNames()).toEqual(['item 1', 'item 10', 'Item 2']);
+		expect(onOrderChange).toHaveBeenCalledWith(
+			expect.objectContaining({order: ['one', 'ten', 'two']})
+		);
+	});
+
+	it('arranges the items hidden by a search too', async () => {
+		const onOrderChange = jest.fn();
+
+		render(
+			<OrderableTable
+				{...DEFAULT_PROPS}
+				fields={[ARRANGEABLE_FIELDS[0]]}
+				items={UNARRANGED_ITEMS}
+				movableWhileSearching={false}
+				onOrderChange={onOrderChange}
+			/>
+		);
+
+		await userEvent.type(screen.getByPlaceholderText('search'), '10');
+
+		expect(getRowNames()).toEqual(['item 10']);
+
+		await userEvent.click(
+			screen.getByRole('button', {name: 'arrange-by-Name'})
+		);
+
+		expect(onOrderChange).toHaveBeenCalledWith(
+			expect.objectContaining({order: ['one', 'two', 'ten']})
+		);
+
+		await userEvent.clear(screen.getByPlaceholderText('search'));
+
+		expect(getRowNames()).toEqual(['item 1', 'Item 2', 'item 10']);
+	});
+
+	it('keeps the items that cannot move in place when arranging', async () => {
+		const onOrderChange = jest.fn();
+
+		render(
+			<OrderableTable
+				{...DEFAULT_PROPS}
+				fields={[ARRANGEABLE_FIELDS[0]]}
+				isItemMovable={(item) => !item.locked}
+				items={[
+					{id: 'c', label: 'C'},
+					{id: 'z', label: 'Z', locked: true},
+					{id: 'b', label: 'B'},
+					{id: 'a', label: 'A'},
+				]}
+				onOrderChange={onOrderChange}
+			/>
+		);
+
+		await userEvent.click(
+			screen.getByRole('button', {name: 'arrange-by-Name'})
+		);
+
+		expect(onOrderChange).toHaveBeenCalledWith(
+			expect.objectContaining({order: ['a', 'z', 'b', 'c']})
+		);
+	});
+
+	it('does not offer to arrange without arrangeable fields or with fewer than two movable items', () => {
+		const {rerender} = render(
+			<OrderableTable {...DEFAULT_PROPS} items={UNARRANGED_ITEMS} />
+		);
+
+		expect(
+			screen.queryByRole('button', {name: /arrange-by/})
+		).not.toBeInTheDocument();
+
+		rerender(
+			<OrderableTable
+				{...DEFAULT_PROPS}
+				fields={[ARRANGEABLE_FIELDS[0]]}
+				isItemMovable={(item) => !item.locked}
+				items={[
+					{id: 'one', label: 'One'},
+					{id: 'two', label: 'Two', locked: true},
+				]}
+			/>
+		);
+
+		expect(
+			screen.queryByRole('button', {name: /arrange-by/})
+		).not.toBeInTheDocument();
+	});
+
+	it('shows the arrange button without the search', () => {
+		render(
+			<OrderableTable
+				{...DEFAULT_PROPS}
+				fields={[ARRANGEABLE_FIELDS[0]]}
+				showSearch={false}
+			/>
+		);
+
+		expect(screen.queryByPlaceholderText('search')).not.toBeInTheDocument();
+		expect(
+			screen.getByRole('button', {name: 'arrange-by-Name'})
 		).toBeInTheDocument();
 	});
 
