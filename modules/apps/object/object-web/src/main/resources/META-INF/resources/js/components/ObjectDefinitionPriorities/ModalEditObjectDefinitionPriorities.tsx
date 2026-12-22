@@ -15,7 +15,10 @@ import React, {useEffect, useMemo, useState} from 'react';
 import FDSSourceDataRenderer from '../FDSPropsTransformer/FDSSourceDataRenderer';
 import {
 	ObjectDefinitionPriorityRow,
+	assignObjectDefinitionPriorities,
+	getObjectDefinitionPriorityRowId,
 	getObjectDefinitionPriorityRows,
+	moveObjectDefinitionPriorityRows,
 } from './objectDefinitionPrioritiesUtil';
 
 function SourceCell({item}: {item: ObjectDefinitionPriorityRow}) {
@@ -48,8 +51,10 @@ export function ModalEditObjectDefinitionPriorities({
 	objectDefinitionId: number;
 	onClose: () => void;
 }) {
+	const [moved, setMoved] = useState(false);
 	const [objectDefinition, setObjectDefinition] =
 		useState<ObjectDefinition | null>(null);
+	const [rows, setRows] = useState<ObjectDefinitionPriorityRow[]>([]);
 	const [showMetadataRows, setShowMetadataRows] = useState(false);
 	const {observer, onClose} = useModal({onClose: onCloseModal});
 
@@ -70,6 +75,12 @@ export function ModalEditObjectDefinitionPriorities({
 				}
 
 				setObjectDefinition(objectDefinition);
+				setRows(
+					getObjectDefinitionPriorityRows(
+						metadataObjectFieldNames ?? [],
+						objectDefinition
+					)
+				);
 			})
 			.catch(() => {
 				if (cancelled) {
@@ -89,24 +100,50 @@ export function ModalEditObjectDefinitionPriorities({
 		return () => {
 			cancelled = true;
 		};
-	}, [objectDefinitionId, onCloseModal]);
+	}, [metadataObjectFieldNames, objectDefinitionId, onCloseModal]);
 
-	const rows = useMemo(
-		() =>
-			objectDefinition
-				? getObjectDefinitionPriorityRows(
-						metadataObjectFieldNames ?? [],
-						objectDefinition
-					)
-				: [],
-		[metadataObjectFieldNames, objectDefinition]
-	);
+	const objectDefinitionLabel = objectDefinition
+		? stringUtils.getLocalizableLabel({
+				fallbackLabel: objectDefinition.name,
+				fallbackLanguageId: objectDefinition.defaultLanguageId,
+				labels: objectDefinition.label,
+			})
+		: '';
 
 	const visibleRows = useMemo(
 		() =>
 			showMetadataRows ? rows : rows.filter(({metadata}) => !metadata),
 		[rows, showMetadataRows]
 	);
+
+	const save = async () => {
+		if (!objectDefinition) {
+			return;
+		}
+
+		try {
+			await API.save({
+				item: assignObjectDefinitionPriorities(objectDefinition, rows),
+				url: `/o/object-admin/v1.0/object-definitions/${objectDefinitionId}`,
+			});
+
+			openToast({
+				message: sub(
+					Liferay.Language.get(
+						'the-order-of-x-fields-and-relationships-was-saved'
+					),
+					objectDefinitionLabel
+				),
+			});
+
+			onClose();
+
+			setTimeout(() => window.location.reload(), 1500);
+		}
+		catch (error) {
+			openToast({message: (error as Error).message, type: 'danger'});
+		}
+	};
 
 	return (
 		<ClayModal center observer={observer} size="lg">
@@ -128,12 +165,7 @@ export function ModalEditObjectDefinitionPriorities({
 								Liferay.Language.get(
 									'drag-items-or-use-the-actions-menu-to-set-the-order-of-fields-and-relationships-for-x'
 								),
-								stringUtils.getLocalizableLabel({
-									fallbackLabel: objectDefinition.name,
-									fallbackLanguageId:
-										objectDefinition.defaultLanguageId,
-									labels: objectDefinition.label,
-								})
+								objectDefinitionLabel
 							)}
 						</p>
 
@@ -153,7 +185,7 @@ export function ModalEditObjectDefinitionPriorities({
 						<OrderableTable<ObjectDefinitionPriorityRow>
 							className="border-0 m-0 p-0"
 							fields={FIELDS}
-							getItemId={({id}) => id}
+							getItemId={getObjectDefinitionPriorityRowId}
 							isItemMovable={({metadata}) => !metadata}
 							items={visibleRows}
 							lockedItemTitle={Liferay.Language.get(
@@ -166,7 +198,15 @@ export function ModalEditObjectDefinitionPriorities({
 							noItemsTitle={Liferay.Language.get(
 								'no-results-found'
 							)}
-							onOrderChange={() => {}}
+							onOrderChange={({items}) => {
+								setMoved(true);
+								setRows((rows) =>
+									moveObjectDefinitionPriorityRows(
+										items,
+										rows
+									)
+								);
+							}}
 						/>
 					</>
 				) : (
@@ -184,7 +224,7 @@ export function ModalEditObjectDefinitionPriorities({
 							{Liferay.Language.get('cancel')}
 						</ClayButton>
 
-						<ClayButton disabled>
+						<ClayButton disabled={!moved} onClick={save}>
 							{Liferay.Language.get('save')}
 						</ClayButton>
 					</ClayButton.Group>
