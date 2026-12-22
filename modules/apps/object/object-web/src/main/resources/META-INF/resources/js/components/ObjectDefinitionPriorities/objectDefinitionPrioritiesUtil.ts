@@ -10,24 +10,27 @@ import {getObjectFieldBusinessTypeLabel} from '../../utils/getObjectFieldBusines
 export interface ObjectDefinitionPriorityRow {
 	id: string;
 	label: string;
+	metadata: boolean;
 	system: boolean;
 	type: string;
 }
 
 /**
  * Returns the object definition's fields followed by its relationships as
- * the rows of the Arrange Order modal.
+ * the rows of the Arrange Order modal. The metadata fields are flagged
+ * because they cannot be moved.
  *
  * @example
- * getObjectDefinitionPriorityRows(objectDefinition);
+ * getObjectDefinitionPriorityRows(['createDate'], objectDefinition);
  *
  * // [
- * // 	{id: 'objectField#1', label: 'Title', system: false, type: 'Text'},
- * // 	{id: 'objectField#2', label: 'Create Date', system: true, type: 'Date and Time'},
- * // 	{id: 'objectRelationship#3', label: 'Messages', system: false, type: 'Relationship'},
+ * // 	{id: 'objectField#1', label: 'Title', metadata: false, system: false, type: 'Text'},
+ * // 	{id: 'objectField#2', label: 'Create Date', metadata: true, system: true, type: 'Date and Time'},
+ * // 	{id: 'objectRelationship#3', label: 'Messages', metadata: false, system: false, type: 'Relationship'},
  * // ]
  */
 export function getObjectDefinitionPriorityRows(
+	metadataObjectFieldNames: string[],
 	objectDefinition: ObjectDefinition
 ): ObjectDefinitionPriorityRow[] {
 	const getLabel = ({
@@ -47,12 +50,14 @@ export function getObjectDefinitionPriorityRows(
 		...objectDefinition.objectFields.map((objectField) => ({
 			id: `objectField#${objectField.id}`,
 			label: getLabel(objectField),
+			metadata: metadataObjectFieldNames.includes(objectField.name),
 			system: objectField.system ?? false,
 			type: getObjectFieldBusinessTypeLabel(objectField.businessType),
 		})),
 		...objectDefinition.objectRelationships.map((objectRelationship) => ({
 			id: `objectRelationship#${objectRelationship.id}`,
 			label: getLabel(objectRelationship),
+			metadata: false,
 			system: objectRelationship.system ?? false,
 			type: Liferay.Language.get('relationship'),
 		})),

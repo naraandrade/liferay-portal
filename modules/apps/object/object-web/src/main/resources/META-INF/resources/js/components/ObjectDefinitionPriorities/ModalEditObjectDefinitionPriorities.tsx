@@ -4,6 +4,7 @@
  */
 
 import ClayButton from '@clayui/button';
+import {ClayCheckbox} from '@clayui/form';
 import ClayLoadingIndicator from '@clayui/loading-indicator';
 import ClayModal, {useModal} from '@clayui/modal';
 import {API, stringUtils} from '@liferay/object-js-components-web';
@@ -39,14 +40,17 @@ const FIELDS = [
 ];
 
 export function ModalEditObjectDefinitionPriorities({
+	metadataObjectFieldNames,
 	objectDefinitionId,
 	onClose: onCloseModal,
 }: {
+	metadataObjectFieldNames?: string[];
 	objectDefinitionId: number;
 	onClose: () => void;
 }) {
 	const [objectDefinition, setObjectDefinition] =
 		useState<ObjectDefinition | null>(null);
+	const [showMetadataRows, setShowMetadataRows] = useState(false);
 	const {observer, onClose} = useModal({onClose: onCloseModal});
 
 	useEffect(() => {
@@ -90,9 +94,18 @@ export function ModalEditObjectDefinitionPriorities({
 	const rows = useMemo(
 		() =>
 			objectDefinition
-				? getObjectDefinitionPriorityRows(objectDefinition)
+				? getObjectDefinitionPriorityRows(
+						metadataObjectFieldNames ?? [],
+						objectDefinition
+					)
 				: [],
-		[objectDefinition]
+		[metadataObjectFieldNames, objectDefinition]
+	);
+
+	const visibleRows = useMemo(
+		() =>
+			showMetadataRows ? rows : rows.filter(({metadata}) => !metadata),
+		[rows, showMetadataRows]
 	);
 
 	return (
@@ -124,12 +137,29 @@ export function ModalEditObjectDefinitionPriorities({
 							)}
 						</p>
 
+						<ClayCheckbox
+							checked={showMetadataRows}
+							label={sub(
+								Liferay.Language.get(
+									'show-default-system-fields-x'
+								),
+								rows.filter(({metadata}) => metadata).length
+							)}
+							onChange={() =>
+								setShowMetadataRows(!showMetadataRows)
+							}
+						/>
+
 						<OrderableTable<ObjectDefinitionPriorityRow>
 							className="border-0 m-0 p-0"
 							fields={FIELDS}
 							getItemId={({id}) => id}
-							isItemMovable={() => false}
-							items={rows}
+							isItemMovable={({metadata}) => !metadata}
+							items={visibleRows}
+							lockedItemTitle={Liferay.Language.get(
+								'liferay-sets-the-order-of-the-default-system-fields'
+							)}
+							movableWhileSearching={false}
 							noItemsDescription={Liferay.Language.get(
 								'sorry,-no-results-were-found'
 							)}
@@ -137,7 +167,6 @@ export function ModalEditObjectDefinitionPriorities({
 								'no-results-found'
 							)}
 							onOrderChange={() => {}}
-							showSearch={false}
 						/>
 					</>
 				) : (

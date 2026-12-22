@@ -20,6 +20,7 @@ interface ObjectManagementToolbarProps {
 	isRootNode: boolean;
 	label: string;
 	loading: boolean;
+	metadataObjectFieldNames?: string[];
 	objectDefinitionExternalReferenceCode: string;
 	objectDefinitionId: number;
 	onSubmit: (draft: boolean) => void;
@@ -38,6 +39,7 @@ export default function ObjectManagementToolbar({
 	isRootNode,
 	label,
 	loading,
+	metadataObjectFieldNames,
 	objectDefinitionExternalReferenceCode,
 	objectDefinitionId,
 	onSubmit,
@@ -140,6 +142,7 @@ export default function ObjectManagementToolbar({
 
 			{showModalEditObjectDefinitionPriorities && (
 				<ModalEditObjectDefinitionPriorities
+					metadataObjectFieldNames={metadataObjectFieldNames}
 					objectDefinitionId={objectDefinitionId}
 					onClose={closeModalEditObjectDefinitionPriorities}
 				/>

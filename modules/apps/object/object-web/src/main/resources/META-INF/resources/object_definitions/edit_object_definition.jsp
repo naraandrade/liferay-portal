@@ -44,6 +44,8 @@ String screenNavigationCategoryKey = ParamUtil.getString(request, "screenNavigat
 						).put(
 							"label", objectDefinition.getLabel(locale, true)
 						).put(
+							"metadataObjectFieldNames", ObjectFieldUtil.getMetadataObjectFieldNamesJSONArray()
+						).put(
 							"objectDefinitionExternalReferenceCode", objectDefinition.getExternalReferenceCode()
 						).put(
 							"objectDefinitionId", objectDefinition.getObjectDefinitionId()
