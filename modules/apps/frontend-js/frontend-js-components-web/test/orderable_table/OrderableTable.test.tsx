@@ -293,6 +293,44 @@ describe('OrderableTable', () => {
 		);
 	});
 
+	it('says why a row can never move, also while searching', async () => {
+		render(
+			<OrderableTable
+				{...DEFAULT_PROPS}
+				isItemMovable={(item: IItem) => item.id === 'three'}
+				items={THREE_ITEMS}
+				lockedItemTitle="Set by the system"
+				movableWhileSearching={false}
+			/>
+		);
+
+		expect(screen.getAllByTitle('Set by the system')).toHaveLength(2);
+		expect(getRowNames()).toEqual(['Three']);
+
+		await userEvent.type(screen.getByPlaceholderText('search'), 'e');
+
+		expect(getRow('One')).toContainElement(
+			screen.getByTitle('Set by the system')
+		);
+		expect(getRow('Three')).toContainElement(
+			screen.getByTitle('clear-the-search-to-arrange-the-order')
+		);
+	});
+
+	it('shows no lock on the rows that cannot move without a title for them', () => {
+		render(
+			<OrderableTable
+				{...DEFAULT_PROPS}
+				isItemMovable={(item: IItem) => item.id === 'two'}
+			/>
+		);
+
+		expect(getRowNames()).toEqual(['Two']);
+		expect(
+			getRow('One').querySelector('.orderable-table-lock')
+		).not.toBeInTheDocument();
+	});
+
 	it('cancels a keyboard move with Escape', async () => {
 		const onOrderChange = jest.fn();
 

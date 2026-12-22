@@ -6,8 +6,8 @@
 import {getObjectDefinitionPriorityRows} from '../../components/ObjectDefinitionPriorities/objectDefinitionPrioritiesUtil';
 
 describe('getObjectDefinitionPriorityRows', () => {
-	it('lists the fields before the relationships', () => {
-		const rows = getObjectDefinitionPriorityRows({
+	it('lists the fields before the relationships, flagging the metadata fields', () => {
+		const rows = getObjectDefinitionPriorityRows(['createDate'], {
 			defaultLanguageId: 'en_US',
 			objectFields: [
 				{
@@ -39,18 +39,21 @@ describe('getObjectDefinitionPriorityRows', () => {
 			{
 				id: 'objectField#1',
 				label: 'Title',
+				metadata: false,
 				system: false,
 				type: 'text',
 			},
 			{
 				id: 'objectField#2',
 				label: 'createDate',
+				metadata: true,
 				system: true,
 				type: 'date-time',
 			},
 			{
 				id: 'objectRelationship#3',
 				label: 'Messages',
+				metadata: false,
 				system: false,
 				type: 'relationship',
 			},
