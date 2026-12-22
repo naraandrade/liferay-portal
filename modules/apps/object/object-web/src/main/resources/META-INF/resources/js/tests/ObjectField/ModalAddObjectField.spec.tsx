@@ -52,6 +52,8 @@ const renderComponent = () => {
 
 describe('The ModalAddObjectField', () => {
 	afterEach(() => {
+		delete Liferay.FeatureFlags['LPD-110248'];
+
 		fetchMock.hardReset();
 		jest.restoreAllMocks();
 	});
@@ -97,5 +99,27 @@ describe('The ModalAddObjectField', () => {
 				'an-object-definition-can-only-have-one-assignee-field'
 			)
 		).toBeVisible();
+	});
+
+	it('says that new items go to the end of the order when fields and relationships can be arranged', async () => {
+		Liferay.FeatureFlags['LPD-110248'] = true;
+
+		renderComponent();
+
+		expect(
+			await screen.findByText(
+				'new-items-are-added-at-the-end-of-the-order'
+			)
+		).toBeInTheDocument();
+	});
+
+	it('says nothing about the order when fields and relationships cannot be arranged', async () => {
+		renderComponent();
+
+		await screen.findByText('new-field');
+
+		expect(
+			screen.queryByText('new-items-are-added-at-the-end-of-the-order')
+		).not.toBeInTheDocument();
 	});
 });
